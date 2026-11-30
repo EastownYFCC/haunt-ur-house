@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Eastown Haunt Ur House — 2026 Contest Map</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f5f2eb;
+    }
+    #map {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 1;
+    }
+    .leaflet-top.leaflet-left {
+      top: 122px;
+      left: 10px;
+    }
+    .leaflet-control-attribution {
+      font-size: 10px !important;
+      background: rgba(255, 255, 255, 0.85) !important;
+      backdrop-filter: blur(4px);
+      border-radius: 6px 0 0 0;
+    }
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      font-size: 15px;
+      line-height: 1;
+      transition: transform 0.15s ease;
+    }
+    .custom-pin:hover {
+      transform: scale(1.14);
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px !important;
+      padding: 0 !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2) !important;
+      overflow: hidden;
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: 268px !important;
+    }
+    .leaflet-popup-close-button {
+      top: 8px !important;
+      right: 8px !important;
+      color: #6b7280 !important;
+      font-size: 18px !important;
+      width: 24px !important;
+      height: 24px !important;
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.9);
+    }
+    .sheet-backdrop {
+      transition: opacity 0.2s ease;
+    }
+    .bottom-sheet {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      max-height: calc(100dvh - 84px);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="relative select-none">
+
+  <!-- Full-Viewport Interactive Map -->
+  <div id="map"></div>
+
+  <!-- Top Floating Header -->
+  <header class="fixed top-3 left-3 right-3 z-[900] pointer-events-none flex flex-col gap-2">
+    <div class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-stone-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="text-[15px] sm:text-base font-extrabold tracking-tight text-purple-900 leading-tight truncate">
+          🎃 EASTOWN HAUNT UR HOUSE
+        </div>
+        <div class="text-[11px] font-bold tracking-wide text-orange-600 leading-tight mt-0.5">
+          2026 CONTEST MAP · EASTOWN, GR
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="header-count-btn" type="button" class="px-2.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-xs font-semibold hover:bg-orange-100 transition">
+          <span id="visible-house-count">0</span> houses
+        </button>
+        <button id="info-btn" type="button" aria-label="Contest info and guide" class="w-8 h-8 rounded-full bg-purple-800 text-white font-bold text-sm flex items-center justify-center shadow-sm hover:bg-purple-900 active:scale-95 transition">
+          i
+        </button>
+      </div>
+    </div>
+
+    <!-- Secondary Floating Controls -->
+    <div class="flex items-center justify-between">
+      <button id="filters-btn" type="button" class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-full shadow-md border border-stone-200/80 px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50 active:scale-95 transition">
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-purple-800"></i>
+        <span>Filters</span>
+        <span id="active-filter-badge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-purple-800 text-white text-[10px] font-bold leading-none">0</span>
+      </button>
+
+      <button id="locate-btn" type="button" aria-label="Center on my location" class="pointer-events-auto w-9 h-9 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-stone-200/80 flex items-center justify-center hover:bg-stone-50 active:scale-95 transition">
+        <span class="text-base leading-none">📍</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-28 left-1/2 -translate-x-1/2 z-[1200] pointer-events-none opacity-0 transition-opacity duration-200 bg-stone-900/90 text-white text-xs font-medium px-3.5 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  <!-- Bottom Floating Navigation Dock (Clean 3-Tab Bar) -->
+  <nav aria-label="Map sections" class="fixed bottom-3 left-3 right-3 z-[900] max-w-md mx-auto">
+    <div class="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-stone-200/90 p-1.5 grid grid-cols-3 gap-1">
+      <button type="button" data-tab="houses" class="nav-tab flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 transition">
+        <span>🎃</span><span class="truncate">Houses</span>
+      </button>
+      <button type="button" data-tab="winners" class="nav-tab flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 transition">
+        <span>🏆</span><span class="truncate">Winners</span>
+      </button>
+      <button type="button" data-tab="favorites" class="nav-tab flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 transition">
+        <span>❤️</span><span class="truncate">Favorites</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Sheet Backdrop -->
+  <div id="sheet-backdrop" class="sheet-backdrop fixed inset-0 bg-black/30 z-[950] hidden opacity-0"></div>
+
+  <!-- Dismissible Bottom Sheet Container -->
+  <section id="bottom-sheet" aria-modal="true" role="dialog" class="bottom-sheet fixed bottom-0 left-0 right-0 z-[1000] max-w-2xl mx-auto bg-white rounded-t-3xl shadow-2xl border-t border-stone-200 flex flex-col translate-y-full hidden">
+    <div class="pt-2.5 pb-2 px-4 border-b border-stone-100 shrink-0">
+      <div class="w-10 h-1 bg-stone-300 rounded-full mx-auto mb-2.5"></div>
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="sheet-title" class="text-base font-bold text-stone-900 flex items-center gap-2"></h2>
+        <button id="sheet-close-btn" type="button" aria-label="Close panel" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 hover:bg-stone-200 flex items-center justify-center transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+    <div id="sheet-body" class="overflow-y-auto p-4 space-y-4 flex-1 select-text"></div>
+  </section>
+
+  <script>
+    // =========================================================================
+    // 1. CATEGORY STYLES & 2026 CONTEST PARTICIPANTS (26 UNIQUE HOMES)
+    // =========================================================================
+    const CATEGORY_META = {
+      'Best Porch':        { color: '#d97706', bg: '#fef3c7', text: '#92400e', emoji: '🕯️' },
+      'Best Creative/DIY': { color: '#0f766e', bg: '#ccfbf1', text: '#115e59', emoji: '🕸️' },
+      'Best Over the Top': { color: '#7e22ce', bg: '#f3e8ff', text: '#6b21a8', emoji: '💀' },
+      'Juried Award':      { color: '#ea580c', bg: '#ffedd5', text: '#9a3412', emoji: '🏆' },
+      'Participant':       { color: '#4f46e5', bg: '#e0e7ff', text: '#3730a3', emoji: '👻' }
+    };
+
+    const HOUSES = [
+      // --- 2026 Winners & Juried Awards ---
+      {
+        id: '140-benjamin',
+        address: '140 Benjamin Ave SE',
+        theme: 'Crow Theme',
+        category: 'Best Porch',
+        award: '2026 Winner — Best Porch',
+        isWinner: true,
+        lat: 42.9598, lng: -85.6368,
+        notes: 'Eerie murder-of-crows porch display with moody lighting.'
+      },
+      {
+        id: '1326-wealthy',
+        address: '1326 Wealthy St SE',
+        theme: 'Pirate Skeletons',
+        category: 'Best Creative/DIY',
+        award: '2026 Winner — Best Creative/DIY',
+        isWinner: true,
+        lat: 42.9554, lng: -85.6373,
+        notes: 'Hand-crafted pirate skeleton crew taking over the front yard.'
+      },
+      {
+        id: '1354-bemis',
+        address: '1354 Bemis St SE',
+        theme: 'Witch, Giant Pumpkin & More',
+        category: 'Best Over the Top',
+        award: '2026 Co-Winner — Best Over the Top',
+        isWinner: true,
+        lat: 42.9522, lng: -85.6365,
+        notes: 'Towering witch, giant pumpkin centerpiece, and full-yard haunt.'
+      },
+      {
+        id: '1237-mlk',
+        address: '1237 M.L.K. Jr St SE',
+        theme: 'Skeletons',
+        category: 'Best Over the Top',
+        award: '2026 Co-Winner — Best Over the Top',
+        isWinner: true,
+        lat: 42.9483, lng: -85.6392,
+        notes: 'Massive skeleton takeover with dramatic nighttime scenes.'
+      },
+      {
+        id: '1324-logan',
+        address: '1324 Logan St SE',
+        theme: 'Harry Potter',
+        category: 'Juried Award',
+        award: '2026 Juried Award',
+        isWinner: true,
+        lat: 42.9538, lng: -85.6373,
+        notes: 'Wizarding-world props, floating candles, and themed yard details.'
+      },
+      {
+        id: '1324-dunham',
+        address: '1324 Dunham St SE',
+        theme: 'Large Skeletons',
+        category: 'Juried Award',
+        award: '2026 Juried Award',
+        isWinner: true,
+        lat: 42.9506, lng: -85.6373,
+        notes: 'Oversized skeleton installation visible from down the block.'
+      },
+      {
+        id: '1340-dunham',
+        address: '1340 Dunham St SE',
+        theme: 'Crazy Mix',
+        category: 'Juried Award',
+        award: '2026 Juried Award',
+        isWinner: true,
+        lat: 42.9506, lng: -85.6368,
+        notes: 'Eclectic, high-energy mix of spooky props and Halloween lights.'
+      },
+
+      // --- 2026 Contest Participants ---
+      {
+        id: '109-auburn',
+        address: '109 Auburn Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9604, lng: -85.6386,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '145-carlton',
+        address: '145 Carlton Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9597, lng: -85.6360,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '201-norwood',
+        address: '201 Norwood Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9590, lng: -85.6335,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '216-benjamin',
+        address: '216 Benjamin Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9587, lng: -85.6368,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '231-norwood',
+        address: '231 Norwood Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9584, lng: -85.6335,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '1430-robinson',
+        address: '1430 Robinson Rd SE, 4th Floor Apt.',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9574, lng: -85.6344,
+        notes: 'Look up! 4th-floor apartment Halloween display.'
+      },
+      {
+        id: '1528-robinson',
+        address: '1528 Robinson Rd SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9578, lng: -85.6322,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '414-giddings',
+        address: '414 Giddings Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9548, lng: -85.6347,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '444-ethel',
+        address: '444 Ethel Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9543, lng: -85.6326,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '455-ethel',
+        address: '455 Ethel Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9540, lng: -85.6326,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '525-glenwood',
+        address: '525 Glenwood Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9526, lng: -85.6313,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '551-glenwood',
+        address: '551 Glenwood Ave SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9520, lng: -85.6313,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '1026-sigsbee',
+        address: '1026 Sigsbee St SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9544, lng: -85.6435,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '1410-sigsbee',
+        address: '1410 Sigsbee St SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9544, lng: -85.6355,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '1336-logan',
+        address: '1336 Logan St SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9538, lng: -85.6369,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '1408-logan',
+        address: '1408 Logan St SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9538, lng: -85.6357,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '1314-bemis',
+        address: '1314 Bemis St SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9522, lng: -85.6376,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '1327-sherman',
+        address: '1327 Sherman St SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9514, lng: -85.6372,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      },
+      {
+        id: '1233-thomas',
+        address: '1233 Thomas St SE',
+        theme: '2026 Contest Entry',
+        category: 'Participant',
+        award: '',
+        isWinner: false,
+        lat: 42.9498, lng: -85.6392,
+        notes: 'Participating Eastown Haunt Ur House home.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE (with safe localStorage)
+    // =========================================================================
+    function loadStoredSet(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? new Set(JSON.parse(raw)) : new Set();
+      } catch (e) {
+        return new Set();
+      }
+    }
+    function saveStoredSet(key, setObj) {
+      try {
+        localStorage.setItem(key, JSON.stringify([...setObj]));
+      } catch (e) { /* ignore storage errors */ }
+    }
+
+    const state = {
+      category: 'all',
+      onlyWinners: false,
+      onlyFavorites: false,
+      onlyVisited: false,
+      search: '',
+      sort: 'az',
+      favorites: loadStoredSet('haunt_favorites_v1'),
+      visited: loadStoredSet('haunt_visited_v1'),
+      activeSheet: null,
+      userLocation: null
+    };
+
+    // =========================================================================
+    // 3. MAP INITIALIZATION
+    // =========================================================================
+    const EASTOWN_CENTER = [42.9548, -85.6368];
+    const map = L.map('map', {
+      center: EASTOWN_CENTER,
+      zoom: 15,
+      zoomControl: true
+    });
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(map);
+
+    const houseLayerGroup = L.layerGroup().addTo(map);
+    const userLayerGroup = L.layerGroup().addTo(map);
+    const houseMarkers = new Map();
+
+    function makePinIcon(emoji, bgColor, size = 30) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="width:${size}px;height:${size}px;background:${bgColor};">${emoji}</div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        popupAnchor: [0, -size / 2]
+      });
+    }
+
+    // =========================================================================
+    // 4. FILTERING, DISTANCE & MAP RENDERING
+    // =========================================================================
+    function haversineMiles(lat1, lon1, lat2, lon2) {
+      const toRad = d => (d * Math.PI) / 180;
+      const R = 3958.8;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getFilteredHouses() {
+      const q = state.search.trim().toLowerCase();
+      let list = HOUSES.filter(h => {
+        if (state.category !== 'all' && h.category !== state.category) return false;
+        if (state.onlyWinners && !h.isWinner) return false;
+        if (state.onlyFavorites && !state.favorites.has(h.id)) return false;
+        if (state.onlyVisited && !state.visited.has(h.id)) return false;
+        if (q) {
+          const hay = `${h.address} ${h.theme} ${h.category} ${h.award} ${h.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const ref = state.userLocation || { lat: EASTOWN_CENTER[0], lng: EASTOWN_CENTER[1] };
+      if (state.sort === 'az') {
+        list.sort((a, b) => a.address.localeCompare(b.address));
+      } else if (state.sort === 'category') {
+        list.sort((a, b) => a.category.localeCompare(b.category) || a.address.localeCompare(b.address));
+      } else if (state.sort === 'nearest') {
+        list.sort((a, b) => haversineMiles(ref.lat, ref.lng, a.lat, a.lng) - haversineMiles(ref.lat, ref.lng, b.lat, b.lng));
+      }
+      return list;
+    }
+
+    function countActiveFilters() {
+      let c = 0;
+      if (state.category !== 'all') c++;
+      if (state.onlyWinners) c++;
+      if (state.onlyFavorites) c++;
+      if (state.onlyVisited) c++;
+      return c;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function buildHousePopup(h) {
+      const cm = CATEGORY_META[h.category];
+      const isFav = state.favorites.has(h.id);
+      const isVisited = state.visited.has(h.id);
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address + ', Grand Rapids, MI')}`;
+
+      return `
+        <div class="p-3.5 font-sans">
+          <div class="flex items-center justify-between gap-2 pr-4">
+            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cm.bg};color:${cm.text};">${cm.emoji} ${h.category}</span>
+          </div>
+          <h3 class="text-sm font-bold text-stone-900 mt-1.5 leading-snug">${h.address}</h3>
+          <p class="text-xs font-semibold text-purple-800 mt-0.5">${h.theme}</p>
+          ${h.award ? `<div class="mt-1.5 inline-block px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-900">🏆 ${h.award}</div>` : ''}
+          <p class="text-[11px] text-stone-600 mt-1.5 leading-snug">${h.notes}</p>
+          <div class="mt-2.5 flex gap-1.5">
+            <button type="button" onclick="window.toggleFavorite('${h.id}')" class="flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold border transition ${isFav ? 'bg-red-50 border-red-200 text-red-700' : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100'}">
+              ${isFav ? '❤️ Saved' : '🤍 Save'}
+            </button>
+            <button type="button" onclick="window.toggleVisited('${h.id}')" class="flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold border transition ${isVisited ? 'bg-purple-700 border-purple-700 text-white' : 'bg-purple-50 border-purple-200 text-purple-800 hover:bg-purple-100'}">
+              ${isVisited ? '✓ Seen' : 'Mark Seen'}
+            </button>
+          </div>
+          <div class="mt-2 pt-2 border-t border-stone-100 flex justify-between items-center text-[11px]">
+            <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="font-semibold text-purple-800 hover:underline">Directions ↗</a>
+            <span class="text-stone-400">Eastown, GR</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMap() {
+      const filtered = getFilteredHouses();
+      document.getElementById('visible-house-count').textContent = filtered.length;
+
+      const activeCount = countActiveFilters();
+      const badge = document.getElementById('active-filter-badge');
+      if (activeCount > 0) {
+        badge.textContent = activeCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      houseLayerGroup.clearLayers();
+      houseMarkers.clear();
+      filtered.forEach(h => {
+        const cm = CATEGORY_META[h.category];
+        const size = h.isWinner ? 33 : 28;
+        const marker = L.marker([h.lat, h.lng], { icon: makePinIcon(cm.emoji, cm.color, size) });
+        marker.bindPopup(() => buildHousePopup(h));
+        marker.addTo(houseLayerGroup);
+        houseMarkers.set(h.id, marker);
+      });
+    }
+
+    // =========================================================================
+    // 5. BOTTOM SHEET RENDERING
+    // =========================================================================
+    function openSheet(name) {
+      state.activeSheet = name;
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === name;
+        btn.classList.toggle('bg-purple-50', active);
+        btn.classList.toggle('text-purple-900', active);
+      });
+
+      const backdrop = document.getElementById('sheet-backdrop');
+      const sheet = document.getElementById('bottom-sheet');
+      backdrop.classList.remove('hidden');
+      sheet.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        sheet.classList.remove('translate-y-full');
+      });
+      renderSheetContent();
+    }
+
+    function closeSheet() {
+      state.activeSheet = null;
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('bg-purple-50', 'text-purple-900');
+      });
+      const backdrop = document.getElementById('sheet-backdrop');
+      const sheet = document.getElementById('bottom-sheet');
+      backdrop.classList.add('opacity-0');
+      sheet.classList.add('translate-y-full');
+      setTimeout(() => {
+        if (!state.activeSheet) {
+          backdrop.classList.add('hidden');
+          sheet.classList.add('hidden');
+        }
+      }, 240);
+    }
+
+    function focusHouse(id, lat, lng) {
+      closeSheet();
+      map.setView([lat, lng], 16, { animate: true });
+      setTimeout(() => {
+        const m = houseMarkers.get(id);
+        if (m) m.openPopup();
+      }, 260);
+    }
+
+    window.toggleFavorite = function(id) {
+      if (state.favorites.has(id)) {
+        state.favorites.delete(id);
+        showToast('Removed from Favorites');
+      } else {
+        state.favorites.add(id);
+        showToast('Saved to Favorites ❤️');
+      }
+      saveStoredSet('haunt_favorites_v1', state.favorites);
+      renderMap();
+      const m = houseMarkers.get(id);
+      if (m && m.isPopupOpen()) {
+        const h = HOUSES.find(x => x.id === id);
+        if (h) m.setPopupContent(buildHousePopup(h));
+      }
+      if (state.activeSheet) renderSheetContent();
+    };
+
+    window.toggleVisited = function(id) {
+      if (state.visited.has(id)) {
+        state.visited.delete(id);
+      } else {
+        state.visited.add(id);
+        showToast('Marked as seen 🎃');
+      }
+      saveStoredSet('haunt_visited_v1', state.visited);
+      renderMap();
+      const m = houseMarkers.get(id);
+      if (m && m.isPopupOpen()) {
+        const h = HOUSES.find(x => x.id === id);
+        if (h) m.setPopupContent(buildHousePopup(h));
+      }
+      if (state.activeSheet) renderSheetContent();
+    };
+
+    function renderCategoryPillsHtml() {
+      const cats = ['all', ...Object.keys(CATEGORY_META)];
+      return `
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          ${cats.map(c => {
+            const active = state.category === c;
+            const label = c === 'all' ? 'All' : `${CATEGORY_META[c].emoji} ${c}`;
+            const color = c === 'all' ? '#6b21a8' : CATEGORY_META[c].color;
+            const style = active ? `background:${color};color:#fff;border-color:${color};` : '';
+            return `<button type="button" onclick="window.setCategory('${c}')" style="${style}" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-stone-200 bg-stone-50 text-stone-700 whitespace-nowrap transition">${label}</button>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    window.setCategory = function(c) {
+      state.category = c;
+      renderMap();
+      renderSheetContent();
+    };
+    window.setSort = function(s) {
+      state.sort = s;
+      renderSheetContent();
+    };
+    window.toggleFilterFlag = function(flag) {
+      state[flag] = !state[flag];
+      renderMap();
+      renderSheetContent();
+    };
+    window.clearAllFilters = function() {
+      state.category = 'all';
+      state.onlyWinners = false;
+      state.onlyFavorites = false;
+      state.onlyVisited = false;
+      state.search = '';
+      renderMap();
+      renderSheetContent();
+      showToast('Filters cleared');
+    };
+
+    function renderSheetContent() {
+      const titleEl = document.getElementById('sheet-title');
+      const bodyEl = document.getElementById('sheet-body');
+      const sheet = state.activeSheet;
+      if (!sheet) return;
+
+      const winnerCount = HOUSES.filter(h => h.isWinner).length;
+
+      if (sheet === 'info') {
+        titleEl.innerHTML = `<span>🎃</span><span>About Haunt Ur House</span>`;
+        bodyEl.innerHTML = `
+          <div class="p-4 rounded-2xl bg-purple-50 border-2 border-dashed border-purple-700/40">
+            <div class="text-xs font-bold uppercase tracking-wider text-purple-900">Eastown Community Association</div>
+            <p class="text-sm text-stone-700 mt-1.5 leading-relaxed">
+              Welcome to the 2026 <strong>Eastown Haunt Ur House</strong> Halloween decorating contest map! Explore all <strong>${HOUSES.length}</strong> participating homes across Eastown, including the <strong>${winnerCount}</strong> category winners and juried picks.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200/80">
+              <div class="text-xs font-bold text-amber-900">🕯️ Best Porch</div>
+              <p class="text-[11px] text-amber-800 mt-1">Cozy, atmospheric, or themed front porch displays.</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-teal-50 border border-teal-200/80">
+              <div class="text-xs font-bold text-teal-900">🕸️ Best Creative/DIY</div>
+              <p class="text-[11px] text-teal-800 mt-1">Handmade props, clever builds, and original ideas.</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-purple-50 border border-purple-200/80">
+              <div class="text-xs font-bold text-purple-900">💀 Best Over the Top</div>
+              <p class="text-[11px] text-purple-800 mt-1">Full-yard spectacles, inflatables, and dramatic lights.</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-orange-50 border border-orange-200/80">
+              <div class="text-xs font-bold text-orange-900">🏆 Juried Awards</div>
+              <p class="text-[11px] text-orange-800 mt-1">Special neighborhood picks by the ECA judging panel.</p>
+            </div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 text-xs text-stone-600 space-y-1">
+            <div class="font-bold text-stone-900">Contest Timeline</div>
+            <p>Public voting typically runs <strong>Oct 17–28</strong> with winners announced <strong>Oct 30</strong>. Hosted by Eastown Community Association (415 Ethel Ave SE).</p>
+          </div>
+        `;
+      } else if (sheet === 'filters') {
+        titleEl.innerHTML = `<span>🎛️</span><span>Filter Houses</span>`;
+        bodyEl.innerHTML = `
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-2">Category</div>
+            ${renderCategoryPillsHtml()}
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-2">Show Only</div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="window.toggleFilterFlag('onlyWinners')" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.onlyWinners ? 'bg-amber-600 text-white border-amber-600' : 'bg-stone-50 text-stone-700 border-stone-200'}">🏆 Winners (${winnerCount})</button>
+              <button type="button" onclick="window.toggleFilterFlag('onlyFavorites')" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.onlyFavorites ? 'bg-red-600 text-white border-red-600' : 'bg-stone-50 text-stone-700 border-stone-200'}">❤️ Favorites (${state.favorites.size})</button>
+              <button type="button" onclick="window.toggleFilterFlag('onlyVisited')" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.onlyVisited ? 'bg-purple-800 text-white border-purple-800' : 'bg-stone-50 text-stone-700 border-stone-200'}">✓ Seen (${state.visited.size})</button>
+            </div>
+          </div>
+          <div class="pt-2 flex items-center gap-2 border-t border-stone-100">
+            <button type="button" onclick="window.clearAllFilters()" class="flex-1 py-2.5 rounded-xl bg-stone-100 text-stone-700 text-xs font-bold hover:bg-stone-200 transition">Clear all</button>
+            <button type="button" onclick="closeSheet()" class="flex-1 py-2.5 rounded-xl bg-purple-800 text-white text-xs font-bold hover:bg-purple-900 transition">Show ${getFilteredHouses().length} houses</button>
+          </div>
+        `;
+      } else if (sheet === 'houses') {
+        const list = getFilteredHouses();
+        titleEl.innerHTML = `<span>🎃</span><span>Contest Houses <span class="text-stone-400 font-semibold text-sm">${list.length} of ${HOUSES.length}</span></span>`;
+        bodyEl.innerHTML = `
+          <div class="relative">
+            <input id="house-search-input" type="search" value="${state.search.replace(/"/g, '&quot;')}" placeholder="Search street or theme (e.g. Logan, Ethel, skeletons)..." class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-purple-700" />
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">🔍</span>
+          </div>
+          ${renderCategoryPillsHtml()}
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex gap-1.5 flex-wrap">
+              <button type="button" onclick="window.toggleFilterFlag('onlyWinners')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${state.onlyWinners ? 'bg-amber-600 text-white border-amber-600' : 'bg-stone-50 text-stone-700 border-stone-200'}">🏆 Winners</button>
+              <button type="button" onclick="window.toggleFilterFlag('onlyFavorites')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${state.onlyFavorites ? 'bg-red-600 text-white border-red-600' : 'bg-stone-50 text-stone-700 border-stone-200'}">❤️ Saved</button>
+              <button type="button" onclick="window.toggleFilterFlag('onlyVisited')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${state.onlyVisited ? 'bg-purple-800 text-white border-purple-800' : 'bg-stone-50 text-stone-700 border-stone-200'}">✓ Seen</button>
+            </div>
+            <div class="inline-flex rounded-lg bg-stone-100 p-0.5 text-[11px] font-semibold">
+              <button type="button" onclick="window.setSort('az')" class="px-2 py-1 rounded-md ${state.sort === 'az' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}">A–Z</button>
+              <button type="button" onclick="window.setSort('category')" class="px-2 py-1 rounded-md ${state.sort === 'category' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}">Category</button>
+              <button type="button" onclick="window.setSort('nearest')" class="px-2 py-1 rounded-md ${state.sort === 'nearest' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}">Nearest</button>
+            </div>
+          </div>
+          <div class="space-y-2.5">
+            ${list.length === 0 ? `
+              <div class="text-center py-8 text-xs text-stone-500">
+                No houses match. <button type="button" onclick="window.clearAllFilters()" class="text-purple-800 font-semibold underline">Clear filters</button>
+              </div>
+            ` : list.map(h => {
+              const cm = CATEGORY_META[h.category];
+              const isFav = state.favorites.has(h.id);
+              const isVisited = state.visited.has(h.id);
+              return `
+                <div class="p-3 rounded-2xl border border-stone-200 bg-white flex items-start justify-between gap-2.5 hover:border-purple-300 transition">
+                  <button type="button" onclick="focusHouse('${h.id}', ${h.lat}, ${h.lng})" class="text-left flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cm.bg};color:${cm.text};">${cm.emoji} ${h.category}</span>
+                      ${isVisited ? '<span class="px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">✓ Seen</span>' : ''}
+                    </div>
+                    <div class="text-sm font-bold text-stone-900 mt-1 truncate">${h.address}</div>
+                    <div class="text-xs font-semibold text-purple-800 truncate">${h.theme}</div>
+                  </button>
+                  <button type="button" onclick="window.toggleFavorite('${h.id}')" aria-label="Toggle favorite" class="w-8 h-8 rounded-full bg-stone-50 border border-stone-200 flex items-center justify-center shrink-0 hover:bg-red-50">
+                    <span>${isFav ? '❤️' : '🤍'}</span>
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+        const searchInput = document.getElementById('house-search-input');
+        searchInput.addEventListener('input', e => {
+          state.search = e.target.value;
+          const pos = e.target.selectionStart;
+          renderMap();
+          renderSheetContent();
+          const refreshed = document.getElementById('house-search-input');
+          if (refreshed) {
+            refreshed.focus();
+            refreshed.setSelectionRange(pos, pos);
+          }
+        });
+      } else if (sheet === 'winners') {
+        const winners = HOUSES.filter(h => h.isWinner);
+        titleEl.innerHTML = `<span>🏆</span><span>2026 Contest Winners</span>`;
+        bodyEl.innerHTML = `
+          <div class="space-y-2.5">
+            ${winners.map(h => {
+              const cm = CATEGORY_META[h.category];
+              return `
+                <button type="button" onclick="focusHouse('${h.id}', ${h.lat}, ${h.lng})" class="w-full text-left p-3.5 rounded-2xl border border-stone-200 bg-white hover:border-orange-300 transition block">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cm.bg};color:${cm.text};">${cm.emoji} ${h.category}</span>
+                    <span class="text-[11px] font-bold text-amber-700">🏆 ${h.award}</span>
+                  </div>
+                  <div class="text-sm font-bold text-stone-900 mt-1.5">${h.address}</div>
+                  <div class="text-xs font-semibold text-purple-800 mt-0.5">${h.theme}</div>
+                  <p class="text-xs text-stone-600 mt-1">${h.notes}</p>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (sheet === 'favorites') {
+        const favs = HOUSES.filter(h => state.favorites.has(h.id));
+        titleEl.innerHTML = `<span>❤️</span><span>My Tour Route (${favs.length})</span>`;
+        bodyEl.innerHTML = favs.length === 0 ? `
+          <div class="text-center py-8 px-4">
+            <div class="text-3xl mb-2">🎃</div>
+            <p class="text-sm font-semibold text-stone-800">No houses saved yet</p>
+            <p class="text-xs text-stone-500 mt-1">Tap any pin on the map or the heart icon in Houses to build your Halloween tour list.</p>
+          </div>
+        ` : `
+          <div class="space-y-2.5">
+            ${favs.map(h => {
+              const cm = CATEGORY_META[h.category];
+              return `
+                <div class="p-3 rounded-2xl border border-stone-200 bg-white flex items-center justify-between gap-2">
+                  <button type="button" onclick="focusHouse('${h.id}', ${h.lat}, ${h.lng})" class="text-left flex-1 min-w-0">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cm.bg};color:${cm.text};">${cm.emoji} ${h.category}</span>
+                    <div class="text-sm font-bold text-stone-900 mt-1 truncate">${h.address}</div>
+                    <div class="text-xs text-purple-800 truncate">${h.theme}</div>
+                  </button>
+                  <button type="button" onclick="window.toggleFavorite('${h.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 text-red-700 text-xs font-semibold border border-red-200 shrink-0">Remove</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 6. EVENT WIRING & INITIALIZATION
+    // =========================================================================
+    document.getElementById('info-btn').addEventListener('click', () => {
+      state.activeSheet === 'info' ? closeSheet() : openSheet('info');
+    });
+    document.getElementById('filters-btn').addEventListener('click', () => {
+      state.activeSheet === 'filters' ? closeSheet() : openSheet('filters');
+    });
+    document.getElementById('header-count-btn').addEventListener('click', () => {
+      openSheet('houses');
+    });
+    document.getElementById('sheet-close-btn').addEventListener('click', closeSheet);
+    document.getElementById('sheet-backdrop').addEventListener('click', closeSheet);
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        state.activeSheet === tab ? closeSheet() : openSheet(tab);
+      });
+    });
+
+    document.getElementById('locate-btn').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        map.setView(EASTOWN_CENTER, 15, { animate: true });
+        showToast('Centered on Eastown');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          state.userLocation = { lat: latitude, lng: longitude };
+          userLayerGroup.clearLayers();
+          L.circleMarker([latitude, longitude], {
+            radius: 8,
+            color: '#ffffff',
+            weight: 3,
+            fillColor: '#7e22ce',
+            fillOpacity: 1
+          }).bindPopup('You are here').addTo(userLayerGroup);
+          map.setView([latitude, longitude], 16, { animate: true });
+          showToast('Centered on your location');
+        },
+        () => {
+          map.setView(EASTOWN_CENTER, 15, { animate: true });
+          showToast('Centered on Eastown');
+        },
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    });
+
+    renderMap();
+    if (window.lucide && window.lucide.createIcons) {
+      window.lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
